@@ -1,0 +1,126 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as E from '../public/engine.js';
+import { SONGS, CATEGORIES, askFor } from '../public/songs.js';
+
+const opts = { names: ['A', 'B'], from: 1960, to: 2025, cats: [], target: 10, exact: true, surprise: false };
+const game = (o = {}) => E.draw(E.newGame(SONGS, { ...opts, ...o }));
+const cards = (g, t, n) => { g.teams[t].cards = Array.from({ length: n }, (_, i) => 1970 + i); return g; };
+const none = { namedBy: null, placedBy: null, exact: false };
+
+test('song list: 40 unique, valid entries', () => {
+  assert.equal(SONGS.length, 40);
+  assert.equal(new Set(SONGS.map((s) => s.yt)).size, 40);
+  const keys = CATEGORIES.map((c) => c[0]);
+  for (const s of SONGS) {
+    assert.match(s.yt, /^[\w-]{11}$/);
+    assert.ok(s.year > 1950 && s.year < 2027);
+    assert.ok(s.cats.length && s.cats.every((c) => keys.includes(c)), s.title);
+  }
+  for (const k of keys) assert.ok(SONGS.some((s) => s.cats.includes(k)), k);
+});
+test('setup: one chip, one card each, different years within the range', () => {
+  for (let i = 0; i < 200; i++) {
+    const g = E.newGame(SONGS, { ...opts, from: 1990, to: 1991 });
+    assert.deepEqual(g.teams.map((t) => [t.chips, t.cards.length]), [[1, 1], [1, 1]]);
+    assert.notEqual(g.teams[0].cards[0], g.teams[1].cards[0]);
+    assert.ok(g.teams.every((t) => t.cards[0] >= 1990 && t.cards[0] <= 1991));
+  }
+});
+test('pool respects years and categories', () => {
+  const p = E.pool(SONGS, { from: 1980, to: 1999, cats: ['tv'] });
+  assert.ok(p.length && p.every((s) => s.cats.includes('tv') && s.year >= 1980 && s.year <= 1999));
+});
+test('naming earns a chip, placing earns the card, turn passes', () => {
+  const { game: g } = E.score(game(), 1988, { namedBy: 0, placedBy: 0, exact: false });
+  assert.equal(g.teams[0].chips, 2);
+  assert.ok(g.teams[0].cards.includes(1988));
+  assert.deepEqual(g.teams[0].cards, [...g.teams[0].cards].sort());
+  assert.equal(g.turn, 1);
+});
+test('challenge chip is spent win or lose; a win steals the card', () => {
+  const c = E.challenge(game());
+  assert.equal(c.teams[1].chips, 0);
+  assert.equal(E.canChallenge(c), false);
+  const win = E.score(c, 1988, { ...none, placedBy: 1 }).game;
+  assert.deepEqual([win.teams[1].cards.length, win.teams[1].chips, win.teams[0].cards.length], [2, 0, 1]);
+  const lose = E.score(c, 1988, { ...none, placedBy: 0 }).game;
+  assert.deepEqual([lose.teams[1].cards.length, lose.teams[1].chips], [1, 0]);
+});
+test('no challenge means no steal, and no chips means no challenge', () => {
+  assert.equal(E.score(game(), 1988, { ...none, placedBy: 1 }).game.teams[1].cards.length, 1);
+  const g = game(); g.teams[1].chips = 0;
+  assert.equal(E.canChallenge(g), false);
+});
+test('the other team can steal the name chip', () => {
+  assert.equal(E.score(game(), 1988, { ...none, namedBy: 1 }).game.teams[1].chips, 2);
+});
+test('chips stop at 5; double round pays 2; exact year pays 1', () => {
+  const g = game(); g.surprise = 'double';
+  assert.equal(E.score(g, 1988, { ...none, namedBy: 0, exact: true }).game.teams[0].chips, 4);
+  g.teams[0].chips = 4;
+  assert.equal(E.score(g, 1988, { ...none, namedBy: 0 }).game.teams[0].chips, 5);
+});
+test('winning card needs the name as well', () => {
+  const g = cards(game(), 0, 9);
+  assert.equal(E.score(g, 1988, { ...none, placedBy: 0 }).game.teams[0].cards.length, 9);
+  assert.equal(E.score(g, 1988, { ...none, placedBy: 0, namedBy: 0 }).game.teams[0].cards.length, 10);
+});
+test('B gets a last turn; B can tie; ties play on', () => {
+  let g = cards(cards(game(), 0, 9), 1, 9);
+  g = E.score(g, 1988, { ...none, placedBy: 0, namedBy: 0 }).game;
+  assert.equal(g.winner, null);
+  const miss = E.score(E.draw(g), 1988, none).game;
+  assert.equal(miss.winner, 0);
+  const tie = E.score(E.draw(g), 1988, { ...none, placedBy: 1, namedBy: 1 }).game;
+  assert.equal(tie.winner, null);
+  assert.equal(tie.turn, 0);
+});
+test('skip costs 1, buy costs 3 and never gives the winning card', () => {
+  const g = game();
+  const s = E.skip(g);
+  assert.equal(s.teams[0].chips, 0);
+  assert.notEqual(s.current, g.current);
+  assert.equal(E.canSkip(s), false);
+  g.teams[0].chips = 3;
+  const b = E.buy(g, SONGS);
+  assert.deepEqual([b.game.teams[0].chips, b.game.teams[0].cards.length], [0, 2]);
+  assert.equal(E.canBuy(cards(g, 0, 9)), false);
+});
+test('running out of songs ends the game: most cards, then chips', () => {
+  const g = cards(game(), 1, 4); g.deck = [];
+  const end = E.draw(g);
+  assert.deepEqual([end.winner, end.endReason], [1, 'songs']);
+});
+test('whereItGoes', () => {
+  assert.equal(E.whereItGoes([1980, 1990], 1985), 'between 1980 and 1990');
+  assert.equal(E.whereItGoes([1980], 1975), 'before 1980');
+  assert.equal(E.whereItGoes([1980], 1999), 'after 1980');
+  assert.equal(E.whereItGoes([1980], 1980), 'next to the other 1980');
+  assert.equal(E.whereItGoes([1980, 1985, 1990], 1985), 'between 1980 and 1990, on either side of the other 1985');
+});
+test('1,000 random games all finish', () => {
+  for (let i = 0; i < 1000; i++) {
+    let g = E.newGame(SONGS, { ...opts, surprise: true });
+    let n = 0;
+    while (g.winner === null) {
+      g = E.draw(g);
+      if (g.winner !== null) break;
+      if (Math.random() < 0.3) g = E.challenge(g);
+      const r = () => [0, 1, null][Math.floor(Math.random() * 3)];
+      g = E.score(g, 1980, { namedBy: r(), placedBy: r(), exact: false }).game;
+      assert.ok(g.teams.every((t) => t.chips >= 0 && t.chips <= 5));
+      assert.ok(++n <= 40);
+    }
+  }
+});
+
+test('TV, Broadway and movie songs ask for the show, everything else the artist', () => {
+  for (const s of SONGS) {
+    const show = s.cats.some((c) => ['tv', 'broadway', 'movie'].includes(c));
+    assert.equal(Boolean(s.from), show, s.title);
+    assert.equal(askFor(s).answer, show ? s.from : s.artist);
+  }
+  assert.equal(askFor(SONGS.find((s) => s.from === 'Cheers')).what, 'TV show');
+  assert.equal(askFor(SONGS.find((s) => s.from === 'Hamilton')).what, 'Broadway show');
+});

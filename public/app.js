@@ -31,6 +31,8 @@ function go(view, extra = {}) {
 
 /* ---------- YouTube ---------- */
 let player = null, playerReady = false, started = false, failures = 0, shortTimer = null;
+let loaded = null;                      // the song that has got past any ad and can replay without a new one
+let buffered = false, adPlaying = false, loadedAt = 0;
 window.onYouTubeIframeAPIReady = () => {
   player = new YT.Player('player', {
     videoId: SOUND_CHECK,
@@ -44,8 +46,20 @@ api.onerror = () => { message = "Couldn't reach YouTube. Check the internet conn
 document.head.append(api);
 
 function onStateChange({ data }) {
+  // YouTube doesn't announce ads. During one, the player goes from "buffering" back to "not started".
+  if (data === YT.PlayerState.BUFFERING) buffered = true;
+  if (data === YT.PlayerState.UNSTARTED && buffered && !started) adPlaying = true;
   if (data === YT.PlayerState.PLAYING) {
+    adPlaying = false;
+    if (S.view === 'ad') { // the ad is over and the song has begun: hide it and wait for the flip
+      $wrap.hidden = true;
+      player.pauseVideo();
+      loaded = S.game.current;
+      message = "The ad's done and your song is ready.";
+      return go('flip');
+    }
     if ($wrap.hidden) { player.pauseVideo(); return; } // loaded too late: the phone is already up
+    if (S.view === 'listen') loaded = S.game.current;
     if (S.view === 'sound' && !unlocked) { unlocked = true; render(); }
     if (S.view === 'listen' && !started) {
       started = true;
@@ -62,7 +76,7 @@ function onStateChange({ data }) {
 
 function onError({ data }) {
   console.warn('topHitz: video would not play', data);
-  if (S.view !== 'listen') { message = `That video wouldn't play (YouTube error ${data}).`; return render(); }
+  if (S.view !== 'listen' && S.view !== 'ad') { message = `That video wouldn't play (YouTube error ${data}).`; return render(); }
   if (++failures >= 3) {
     message = "Three videos in a row wouldn't play. Check the internet connection and try again.";
     failures = 0;
@@ -77,7 +91,16 @@ function onError({ data }) {
 
 function load() {
   started = false;
+  buffered = false;
+  adPlaying = false;
+  loadedAt = Date.now();
   const s = songBy(S.game.current);
+  if (loaded === s.yt) {
+    player.seekTo(s.start ?? 0, true);
+    player.playVideo();
+    return;
+  }
+  loaded = null;
   player.loadVideoById({ videoId: s.yt, startSeconds: s.start ?? 0 });
 }
 function listen(manual) {
@@ -88,11 +111,12 @@ function listen(manual) {
   load();
 }
 function stopListening() {
+  if (!started && (adPlaying || Date.now() - loadedAt > 8000)) return go('ad'); // leave it playing, with Skip in reach
   $wrap.hidden = true; // hide first: the video title must not show
   clearTimeout(shortTimer);
   player.pauseVideo();
   if (!started) {
-    message = "The song hadn't started. Try again, or use the button to play without flipping.";
+    message = "The song hadn't started yet. Try again.";
     return go('flip');
   }
   go('answer');
@@ -169,7 +193,7 @@ const views = {
   },
   sound() {
     return `<h1>Sound check</h1>
-      <p>Turn the volume up, then tap play on the video above. This lets songs start by themselves later.</p>
+      <p>Turn the volume up, then tap play on the video above. This lets songs start by themselves later. If an ad plays first, let it finish or skip it.</p>
       ${message ? `<p class="note">${esc(message)}</p>` : ''}
       <p class="muted">On iPhone, you'll be asked to allow motion access next. That's how the phone knows it's face down.</p>
       <div class="push">${btn('sound-ok', unlocked ? 'I can hear it' : 'Waiting for the video…', '', !unlocked)}</div>`;
@@ -193,15 +217,20 @@ const views = {
   flip() {
     const tw = S.game.surprise ? `<p class="note">${twist[S.game.surprise]}</p>` : '';
     return `<h1>${sensor ? 'Lay the phone face down' : 'Turn the screen away'}</h1>
-      ${tw}<p>${sensor ? 'The song starts when the phone is flat on the table. Lift it to stop the music and answer.'
+      ${tw}<p>${sensor ? 'The song starts when the phone is flat on the table. Lift it to stop the music and answer. If you hear an ad, let it finish, or lift the phone to skip it.'
         : 'The video shows the song title, so point the screen away from everyone before you tap play.'}</p>
       ${message ? `<p class="note" role="status">${esc(message)}</p>` : ''}
       <div class="push">${sensor ? btn('manual', 'Play without flipping', 'alt') : btn('manual', 'Play the song')}</div>`;
   },
   listen() {
     return `<h1 id="listen-title">${started ? 'Listening…' : 'Starting the song…'}</h1>
-      <p>${S.manual ? 'No peeking. Tap stop when you know it.' : 'Lift the phone when you know it.'}</p>
+      <p>${S.manual ? 'No peeking. If an ad plays first, tap Skip on the video. Tap stop when you know the song.' : 'Lift the phone when you know it.'}</p>
       <div class="push">${btn('stop', 'Stop the music')}</div>`;
+  },
+  ad() {
+    return `<h1>YouTube is playing an ad</h1>
+      <p>Tap Skip on the video if you see it. The song will wait until you flip the phone.</p>
+      <div class="push">${btn('retry', 'Nothing playing? Try again', 'alt')}</div>`;
   },
   answer() {
     const g = S.game, a = askFor(songBy(g.current)), rival = esc(g.teams[1 - g.turn].name);
@@ -251,14 +280,14 @@ const views = {
   },
 };
 
-const needsSound = ['ready', 'flip', 'listen', 'answer'];
+const needsSound = ['ready', 'flip', 'listen', 'ad', 'answer'];
 function render() {
   // After a reload, the player needs one tap before it can start songs again.
   if (!unlocked && needsSound.includes(S.view)) {
-    S.resume = S.view === 'listen' ? 'flip' : S.view;
+    S.resume = ['listen', 'ad'].includes(S.view) ? 'flip' : S.view;
     S.view = 'sound';
   }
-  $wrap.hidden = !(S.view === 'sound' || S.view === 'listen' || (S.view === 'reveal' && S.encore));
+  $wrap.hidden = !(['sound', 'listen', 'ad'].includes(S.view) || (S.view === 'reveal' && S.encore));
   $app.className = S.game ? `team-${S.game.turn}` : '';
   $app.innerHTML = views[S.view]();
   if (S.view === 'challenge') {
@@ -302,6 +331,7 @@ const actions = {
   quit() { S.quitting ? go('setup', { game: null, quitting: false }) : go('ready', { quitting: true }); },
   manual() { listen(true); },
   stop() { stopListening(); },
+  retry() { $wrap.hidden = true; player.pauseVideo(); loaded = null; message = ''; go('flip'); },
   replay() { message = ''; go('flip'); },
   skip() { message = ''; const game = E.skip(S.game); go(game.winner !== null ? 'over' : 'flip', { game }); },
   placed() { go(E.canChallenge(S.game) ? 'challenge' : 'locked'); },

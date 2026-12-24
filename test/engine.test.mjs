@@ -85,6 +85,12 @@ test('skip costs 1, buy costs 3 and never gives the winning card', () => {
   g.teams[0].chips = 3;
   const b = E.buy(g, SONGS);
   assert.deepEqual([b.game.teams[0].chips, b.game.teams[0].cards.length], [0, 2]);
+  for (let i = 0; i < 100; i++) { // whatever the shuffle, buying uses exactly the next song
+    const h = game(); h.teams[0].chips = 3;
+    const r = E.buy(h, SONGS);
+    assert.equal(r.song.yt, h.deck[0]);
+    assert.deepEqual(r.game.deck, h.deck.slice(1));
+  }
   assert.equal(E.canBuy(cards(g, 0, 9)), false);
 });
 test('running out of songs ends the game: most cards, then chips', () => {

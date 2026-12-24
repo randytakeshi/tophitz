@@ -71,7 +71,8 @@ export const canBuy = (g) => g.teams[g.turn].chips >= BUY_COST && g.deck.length 
 export function buy(g0, songs) {
   if (!canBuy(g0)) return { game: g0, song: null };
   const g = clone(g0);
-  const song = songs.find((s) => s.yt === g.deck.shift());
+  const next = g.deck.shift();
+  const song = songs.find((s) => s.yt === next);
   const t = g.teams[g.turn];
   t.chips -= BUY_COST;
   addCard(t, song.year);

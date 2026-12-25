@@ -13,8 +13,8 @@ export function shuffle(list, rnd = Math.random) {
   return a;
 }
 
-export function pool(songs, { from, to, cats }) {
-  return songs.filter((s) => s.year >= from && s.year <= to &&
+export function pool(songs, { from, to, cats, family }) {
+  return songs.filter((s) => s.year >= from && s.year <= to && !(family && s.adult) &&
     (!cats.length || s.cats.some((c) => cats.includes(c))));
 }
 

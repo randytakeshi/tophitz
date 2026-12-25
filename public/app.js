@@ -8,7 +8,7 @@ const SOUND_CHECK = 'dQw4w9WgXcQ'; // not in the song list, so it gives nothing 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const songBy = (yt) => SONGS.find((s) => s.yt === yt);
 
-const defaults = { names: ['Team A', 'Team B'], from: 1960, to: 2026, cats: [], target: 10, exact: false, surprise: false };
+const defaults = { names: ['Team A', 'Team B'], from: 1960, to: 2026, cats: [], target: 10, exact: false, surprise: false, family: false };
 let S = { view: 'setup', game: null, opts: defaults };
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY)) }; } catch {}
 
@@ -158,13 +158,13 @@ const twist = { short: 'Surprise round: you only get 10 seconds.', double: 'Surp
 const RULES = `<details><summary>How to play</summary><ul>
   <li>Each team starts with 1 chip and 1 slip of paper with a year on it.</li>
   <li>On your turn, start a song and lay the phone face down. Lift it to stop the music.</li>
-  <li>Name the song and artist to win a chip. For TV, Broadway and movie songs, name the show or movie instead of the artist.</li>
+  <li>Name the song and artist to win a chip. For TV, Broadway and musical movies, name the show or movie instead of the artist. For other movie songs, either one counts.</li>
   <li>Put a blank slip where the song's year belongs in your line. If it's right, write the year on it and keep it.</li>
   <li>The other team can spend a chip to challenge by placing it where they think the slip goes. If you're wrong and they're right, they get the slip.</li>
   <li>If you can't name the song, the other team can try for the chip.</li>
   <li>Spend 1 chip to skip a song, or 3 to buy a slip. Hold up to 5 chips.</li>
   <li>Your winning slip only counts if you also name the song. Both teams get the same number of turns.</li>
-  <li>A song's year is when it peaked on the US chart. For shows and movies, it's the year they premiered.</li>
+  <li>A song's year is when it peaked on the US chart. For Broadway, TV and musical movies, it's the year they premiered.</li>
 </ul></details>`;
 
 const views = {
@@ -186,6 +186,7 @@ const views = {
         ${CATEGORIES.map(([k, l]) => `<button class="pick" data-act="cat" data-val="${k}" aria-pressed="${o.cats.includes(k)}">${l}</button>`).join('')}</div></section>
       <label class="field">Slips to win<select data-opt="target">${[5, 7, 10].map((t) => `<option ${t === o.target ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <section><h2>Extras</h2>
+        <label class="row"><span>Family friendly: leave out songs with grown-up lyrics</span><input type="checkbox" data-opt="family" ${o.family ? 'checked' : ''}></label>
         <label class="row"><span>Bonus chip for calling the exact year</span><input type="checkbox" data-opt="exact" ${o.exact ? 'checked' : ''}></label>
         <label class="row"><span>Surprise rounds</span><input type="checkbox" data-opt="surprise" ${o.surprise ? 'checked' : ''}></label></section>
       ${RULES}
@@ -235,7 +236,7 @@ const views = {
   answer() {
     const g = S.game, a = askFor(songBy(g.current)), rival = esc(g.teams[1 - g.turn].name);
     return `<h1><span class="team">${esc(g.teams[g.turn].name)}</span>, lock it in</h1>
-      ${a.kind ? `<p class="note">${a.kind}: name the show, not the artist.</p>`.replace('show', a.what) : ''}
+      ${a.kind ? `<p class="note">${a.kind}: name the ${a.what}${a.what.startsWith('artist') ? '. Either one counts' : ', not the artist'}.</p>` : ''}
       <ul><li>Say the song and the ${a.what} out loud.</li><li>Put a blank slip where it belongs in your line.</li>
       <li>Can't name it? ${rival} can try for the chip.</li>
       ${g.opts.exact ? '<li>Want a bonus chip? Call the exact year now.</li>' : ''}</ul>
@@ -260,7 +261,7 @@ const views = {
     const g = S.game, s = songBy(g.current), a = askFor(s), me = g.teams[g.turn], rival = g.teams[1 - g.turn], r = 1 - g.turn;
     const both = form.named !== undefined && form.placed !== undefined;
     return `<div class="answer"><span class="year">${s.year}</span><span class="song">${esc(s.title)}</span><span>${esc(a.answer)}</span>
-        ${s.from ? `<small>Performed by ${esc(s.artist)}</small>` : ''}</div>
+        ${s.from && a.answer === s.from ? `<small>Performed by ${esc(s.artist)}</small>` : ''}</div>
       <p><b class="team">${esc(me.name)}</b>: the slip goes ${E.whereItGoes(me.cards, s.year)}.</p>
       <section><h2>Who named the song and ${a.what}?</h2><div class="chips">${pick('named', String(g.turn), esc(me.name))}${pick('named', String(r), esc(rival.name))}${pick('named', 'none', 'Nobody')}</div></section>
       <section><h2>Who had the right spot?</h2><div class="chips">${pick('placed', String(g.turn), esc(me.name))}${g.challenged ? pick('placed', String(r), `${esc(rival.name)} (challenge)`) : ''}${pick('placed', 'none', 'Nobody')}</div></section>

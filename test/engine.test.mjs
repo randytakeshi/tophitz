@@ -30,6 +30,14 @@ test('pool respects years and categories', () => {
   const p = E.pool(SONGS, { from: 1980, to: 1999, cats: ['tv'] });
   assert.ok(p.length && p.every((s) => s.cats.includes('tv') && s.year >= 1980 && s.year <= 1999));
 });
+test('family friendly leaves out adult songs, and every category still works', () => {
+  const fam = E.pool(SONGS, { from: 1940, to: 2026, cats: [], family: true });
+  assert.ok(fam.every((s) => !s.adult) && fam.length < SONGS.length);
+  assert.ok(E.pool(SONGS, { from: 1940, to: 2026, cats: [], family: false }).length === SONGS.length);
+  for (const [k] of CATEGORIES) assert.ok(fam.filter((s) => s.cats.includes(k)).length >= 8, k);
+  const g = E.newGame(SONGS, { ...opts, family: true });
+  assert.ok(g.deck.every((yt) => !SONGS.find((s) => s.yt === yt).adult));
+});
 test('naming earns a chip, placing earns the card, turn passes', () => {
   const { game: g } = E.score(game(), 1988, { namedBy: 0, placedBy: 0, exact: false });
   assert.equal(g.teams[0].chips, 2);
@@ -123,8 +131,10 @@ test('1,000 random games all finish', () => {
 test('TV, Broadway and movie songs ask for the show, everything else the artist', () => {
   for (const s of SONGS) {
     const show = s.cats.some((c) => ['tv', 'broadway', 'movie'].includes(c));
-    assert.equal(Boolean(s.from), show, s.title);
-    assert.equal(askFor(s).answer, show ? s.from : s.artist);
+    const film = s.cats.includes('film');
+    assert.equal(Boolean(s.from), show || film, s.title);
+    const want = show ? s.from : film ? `${s.artist} (${s.from})` : s.artist;
+    assert.equal(askFor(s).answer, want);
   }
   assert.equal(askFor(SONGS.find((s) => s.from === 'Cheers')).what, 'TV show');
   assert.equal(askFor(SONGS.find((s) => s.from === 'Hamilton')).what, 'Broadway show');

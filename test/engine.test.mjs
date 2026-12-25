@@ -8,16 +8,15 @@ const game = (o = {}) => E.draw(E.newGame(SONGS, { ...opts, ...o }));
 const cards = (g, t, n) => { g.teams[t].cards = Array.from({ length: n }, (_, i) => 1970 + i); return g; };
 const none = { namedBy: null, placedBy: null, exact: false };
 
-test('song list: 40 unique, valid entries', () => {
-  assert.equal(SONGS.length, 40);
-  assert.equal(new Set(SONGS.map((s) => s.yt)).size, 40);
+test('song list: unique, valid entries, enough in every category', () => {
+  assert.equal(new Set(SONGS.map((s) => s.yt)).size, SONGS.length);
   const keys = CATEGORIES.map((c) => c[0]);
   for (const s of SONGS) {
     assert.match(s.yt, /^[\w-]{11}$/);
-    assert.ok(s.year > 1950 && s.year < 2027);
+    assert.ok(s.year >= 1940 && s.year <= 2026);
     assert.ok(s.cats.length && s.cats.every((c) => keys.includes(c)), s.title);
   }
-  for (const k of keys) assert.ok(SONGS.some((s) => s.cats.includes(k)), k);
+  for (const k of keys) assert.ok(SONGS.filter((s) => s.cats.includes(k)).length >= 15, k);
 });
 test('setup: one chip, one card each, different years within the range', () => {
   for (let i = 0; i < 200; i++) {
@@ -116,7 +115,7 @@ test('1,000 random games all finish', () => {
       const r = () => [0, 1, null][Math.floor(Math.random() * 3)];
       g = E.score(g, 1980, { namedBy: r(), placedBy: r(), exact: false }).game;
       assert.ok(g.teams.every((t) => t.chips >= 0 && t.chips <= 5));
-      assert.ok(++n <= 40);
+      assert.ok(++n <= SONGS.length);
     }
   }
 });

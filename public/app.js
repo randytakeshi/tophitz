@@ -8,7 +8,7 @@ const SOUND_CHECK = 'dQw4w9WgXcQ'; // not in the song list, so it gives nothing 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const songBy = (yt) => SONGS.find((s) => s.yt === yt);
 
-const defaults = { names: ['Team A', 'Team B'], from: 1960, to: 2025, cats: [], target: 10, exact: false, surprise: false };
+const defaults = { names: ['Team A', 'Team B'], from: 1960, to: 2026, cats: [], target: 10, exact: false, surprise: false };
 let S = { view: 'setup', game: null, opts: defaults };
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY)) }; } catch {}
 
@@ -171,7 +171,7 @@ const views = {
   setup() {
     const o = S.opts;
     const n = E.pool(SONGS, o).length;
-    const years = (sel) => Array.from({ length: 67 }, (_, i) => 1960 + i).map((y) => `<option ${y === sel ? 'selected' : ''}>${y}</option>`).join('');
+    const years = (sel) => Array.from({ length: 87 }, (_, i) => 1940 + i).map((y) => `<option ${y === sel ? 'selected' : ''}>${y}</option>`).join('');
     const warn = n < 8 ? `Only ${n} ${n === 1 ? 'song matches' : 'songs match'}. Widen the years or add categories to play.`
       : n < o.target * 3 ? `${n} songs match. The game may run out before someone gets ${o.target} slips; if so, the most slips wins.`
         : o.to - o.from < 19 ? `${n} songs match. With under 20 years, expect lots of ties.` : `${n} songs match.`;

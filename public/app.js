@@ -8,7 +8,7 @@ const SOUND_CHECK = 'dQw4w9WgXcQ'; // not in the song list, so it gives nothing 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const songBy = (yt) => SONGS.find((s) => s.yt === yt);
 
-const DECADES = [1960, 1970, 1980, 1990, 2000, 2010, 2020];
+const DECADES = [1940, 1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020];
 const defaults = { names: ['Team A', 'Team B'], from: 1960, to: 2026, decades: [], cats: [], target: 10, exact: false, surprise: false, family: false };
 let S = { view: 'setup', game: null, opts: defaults };
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY)) }; } catch {}

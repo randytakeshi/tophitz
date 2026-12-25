@@ -69,7 +69,7 @@ test('songs are spread evenly across the chosen years', () => {
   // Two late Beatles songs shouldn't turn up in every game.
   const late = Array.from({ length: 400 }, () => E.newGame(SONGS, { ...opts, from: 1960, to: 2026, cats: ['beatles'] }).deck.slice(0, 20))
     .filter((d) => d.some((yt) => by.get(yt).title === 'Now and Then')).length;
-  assert.ok(late < 320, `${late} of 400`);
+  assert.ok(late < 290, `${late} of 400`);
 });
 test('starting years come from the songs in play', () => {
   const opts = { names: ['A', 'B'], from: 1940, to: 2026, cats: ['queen'], target: 10 };

@@ -23,33 +23,23 @@ export function pool(songs, { from, to, cats, family }) {
 }
 
 // Deals songs evenly across the chosen years instead of favoring decades with more songs.
-// The range is cut into slices of about 10 years. Each round takes two turns per slice in random order,
-// and a turn picks a random year in the slice, then a random song from it. Slices with only a few songs
-// get fewer turns, so the same few don't turn up in every game.
-const FEW = 8;
+// The range is cut into slices of about 10 years, and each gets an equal share of the deck. A slice with only
+// a few songs gets less (3% per song), or the same songs would turn up in nearly every game.
 export function spread(list, { from, to }, rnd = Math.random) {
   const count = Math.max(1, Math.round((to - from + 1) / 10));
-  const slices = Array.from({ length: count }, () => ({ years: new Map(), turns: 0 }));
-  const sliceOf = (year) => slices[Math.min(count - 1, Math.floor(((year - from) * count) / (to - from + 1)))];
+  const slices = Array.from({ length: count }, () => []);
   for (const s of shuffle(list, rnd)) {
-    const slice = sliceOf(s.year);
-    slice.turns++;
-    if (!slice.years.has(s.year)) slice.years.set(s.year, []);
-    slice.years.get(s.year).push(s);
+    slices[Math.min(count - 1, Math.floor(((s.year - from) * count) / (to - from + 1)))].push(s);
   }
-  for (const slice of slices) slice.turns = Math.min(1, slice.turns / FEW);
-  const deck = [];
-  while (deck.length < list.length) {
-    for (const { years, turns } of shuffle([...slices, ...slices], rnd)) {
-      if (!years.size || rnd() >= turns) continue;
-      const open = [...years.keys()];
-      const year = open[Math.floor(rnd() * open.length)];
-      const songs = years.get(year);
-      deck.push(songs.pop());
-      if (!songs.length) years.delete(year);
-    }
-  }
-  return deck;
+  const used = slices.filter((x) => x.length).sort((x, y) => x.length - y.length);
+  const turn = new Map(); // when each song comes up, spaced out by its slice's share
+  let left = 1;
+  used.forEach((slice, i) => {
+    const share = Math.min(left / (used.length - i), slice.length * 0.03);
+    left -= share;
+    slice.forEach((s, j) => turn.set(s, (j + rnd()) / share));
+  });
+  return [...turn.keys()].sort((x, y) => turn.get(x) - turn.get(y));
 }
 
 // How many years most of these songs cover, ignoring the odd early or late one.

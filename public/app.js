@@ -199,7 +199,7 @@ const views = {
         ${CATEGORIES.map(([k, l]) => `<button class="pick" data-act="cat" data-val="${k}" aria-pressed="${o.cats.includes(k)}">${l}</button>`).join('')}</div></section>
       <label class="field">Slips to win<select data-opt="target">${[5, 7, 10].map((t) => `<option ${t === o.target ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <section><h2>Extras</h2>
-        <label class="row"><span>Family friendly: leave out songs with grown-up lyrics</span><input type="checkbox" data-opt="family" ${o.family ? 'checked' : ''}></label>
+        <label class="row"><span>Family friendly: leave out grown-up songs and movie scenes</span><input type="checkbox" data-opt="family" ${o.family ? 'checked' : ''}></label>
         <label class="row"><span>Bonus chip for calling the exact year</span><input type="checkbox" data-opt="exact" ${o.exact ? 'checked' : ''}></label>
         <label class="row"><span>Surprise rounds</span><input type="checkbox" data-opt="surprise" ${o.surprise ? 'checked' : ''}></label></section>
       ${RULES}

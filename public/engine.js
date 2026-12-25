@@ -22,6 +22,36 @@ export function pool(songs, { from, to, cats, family }) {
     (cats.length ? s.cats.some((c) => cats.includes(c)) : !s.cats.every((c) => EXTRAS.includes(c))));
 }
 
+// Deals songs evenly across the chosen years instead of favoring decades with more songs.
+// The range is cut into slices of about 10 years. Each round takes two turns per slice in random order,
+// and a turn picks a random year in the slice, then a random song from it. Slices with only a few songs
+// get fewer turns, so the same few don't turn up in every game.
+const FEW = 8;
+export function spread(list, { from, to }, rnd = Math.random) {
+  const count = Math.max(1, Math.round((to - from + 1) / 10));
+  const slices = Array.from({ length: count }, () => ({ years: new Map(), turns: 0 }));
+  const sliceOf = (year) => slices[Math.min(count - 1, Math.floor(((year - from) * count) / (to - from + 1)))];
+  for (const s of shuffle(list, rnd)) {
+    const slice = sliceOf(s.year);
+    slice.turns++;
+    if (!slice.years.has(s.year)) slice.years.set(s.year, []);
+    slice.years.get(s.year).push(s);
+  }
+  for (const slice of slices) slice.turns = Math.min(1, slice.turns / FEW);
+  const deck = [];
+  while (deck.length < list.length) {
+    for (const { years, turns } of shuffle([...slices, ...slices], rnd)) {
+      if (!years.size || rnd() >= turns) continue;
+      const open = [...years.keys()];
+      const year = open[Math.floor(rnd() * open.length)];
+      const songs = years.get(year);
+      deck.push(songs.pop());
+      if (!songs.length) years.delete(year);
+    }
+  }
+  return deck;
+}
+
 // How many years most of these songs cover, ignoring the odd early or late one.
 export function span(list) {
   const y = list.map((s) => s.year).sort((p, q) => p - q);
@@ -31,12 +61,10 @@ export function span(list) {
 export function newGame(songs, opts, rnd = Math.random) {
   const { from, to } = opts;
   // Starting years come from the songs in play, so a Beatles game doesn't start a team at 2010.
-  const songYears = pool(songs, opts).map((s) => s.year);
-  const years = new Set(songYears).size > 1 ? songYears : Array.from({ length: to - from + 1 }, (_, i) => from + i);
-  const pick = () => years[Math.floor(rnd() * years.length)];
-  const a = pick();
-  let b = pick();
-  while (to > from && b === a) b = pick();
+  const fits = pool(songs, opts);
+  const years = spread(fits, opts, rnd).map((s) => s.year);
+  const a = years[0] ?? from;
+  const b = years.find((y) => y !== a) ?? (a < to ? a + 1 : Math.max(from, a - 1));
   return {
     opts,
     teams: [
@@ -44,7 +72,7 @@ export function newGame(songs, opts, rnd = Math.random) {
       { name: opts.names[1], chips: 1, cards: [b] },
     ],
     turn: 0, round: 1,
-    deck: shuffle(pool(songs, opts), rnd).map((s) => s.yt),
+    deck: spread(fits, opts, rnd).map((s) => s.yt),
     current: null, surprise: null, challenged: false, winner: null, endReason: null,
   };
 }

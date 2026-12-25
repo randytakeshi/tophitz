@@ -56,6 +56,21 @@ test('games, commercials and viral videos only play when picked, and ask for one
   assert.ok(toons.length > 10 && toons.every((s) => s.cats.includes('tv') && askFor(s).only));
   assert.equal(askFor(toons.find((s) => s.from === 'The Simpsons')).answer, 'The Simpsons');
 });
+test('songs are spread evenly across the chosen years', () => {
+  const by = new Map(SONGS.map((s) => [s.yt, s]));
+  const o = { ...opts, from: 1950, to: 2010, family: false };
+  const tally = {}; let n = 0;
+  for (let i = 0; i < 400; i++) {
+    const { deck } = E.newGame(SONGS, o);
+    assert.equal(new Set(deck).size, E.pool(SONGS, o).length); // every song once
+    for (const yt of deck.slice(0, 24)) { const k = Math.min(5, Math.floor((by.get(yt).year - 1950) / 10)); tally[k] = (tally[k] ?? 0) + 1; n++; }
+  }
+  for (let k = 0; k < 6; k++) assert.ok(Math.abs(tally[k] / n - 1 / 6) < 0.03, `${1950 + k * 10}s: ${tally[k] / n}`);
+  // Two late Beatles songs shouldn't turn up in every game.
+  const late = Array.from({ length: 400 }, () => E.newGame(SONGS, { ...opts, from: 1960, to: 2026, cats: ['beatles'] }).deck.slice(0, 20))
+    .filter((d) => d.some((yt) => by.get(yt).title === 'Now and Then')).length;
+  assert.ok(late < 320, `${late} of 400`);
+});
 test('starting years come from the songs in play', () => {
   const opts = { names: ['A', 'B'], from: 1940, to: 2026, cats: ['queen'], target: 10 };
   const years = new Set(E.pool(SONGS, opts).map((s) => s.year));

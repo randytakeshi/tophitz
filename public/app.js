@@ -8,7 +8,8 @@ const SOUND_CHECK = 'dQw4w9WgXcQ'; // not in the song list, so it gives nothing 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const songBy = (yt) => SONGS.find((s) => s.yt === yt);
 
-const defaults = { names: ['Team A', 'Team B'], from: 1960, to: 2026, cats: [], target: 10, exact: false, surprise: false, family: false };
+const DECADES = [1960, 1970, 1980, 1990, 2000, 2010, 2020];
+const defaults = { names: ['Team A', 'Team B'], from: 1960, to: 2026, decades: [], cats: [], target: 10, exact: false, surprise: false, family: false };
 let S = { view: 'setup', game: null, opts: defaults };
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY)) }; } catch {}
 
@@ -185,13 +186,14 @@ const views = {
     const years = (sel) => Array.from({ length: 87 }, (_, i) => 1940 + i).map((y) => `<option ${y === sel ? 'selected' : ''}>${y}</option>`).join('');
     const warn = n < 8 ? `Only ${n} ${n === 1 ? 'song matches' : 'songs match'}. Widen the years or add categories to play.`
       : n < o.target * 3 ? `${n} songs match. The game may run out before someone gets ${o.target} slips; if so, the most slips wins.`
-        : E.span(fits) < 19 ? `${n} songs match, mostly from a few close years, so expect lots of ties. Add another category for an easier game.` : `${n} songs match.`;
+        : E.span(fits) < 19 ? `${n} songs match, mostly from a few close years, so expect lots of ties. Add more years or another category for an easier game.` : `${n} songs match.`;
     return `<h1>topHitz</h1>
       ${/^[\d.]+$/.test(location.hostname) ? '<p class="note">Songs won\'t play at this address. Open the tophitz.local address shown on the Mac instead.</p>' : ''}
       <div class="two"><label class="field">First team<input type="text" maxlength="18" data-name="0" value="${esc(o.names[0])}"></label>
       <label class="field">Second team<input type="text" maxlength="18" data-name="1" value="${esc(o.names[1])}"></label></div>
       <div class="two"><label class="field">From<select data-opt="from">${years(o.from)}</select></label>
       <label class="field">To<select data-opt="to">${years(o.to)}</select></label></div>
+      <div class="chips" role="group" aria-label="Decades">${DECADES.map((d) => `<button class="pick" data-act="decade" data-val="${d}" aria-pressed="${(o.decades ?? []).includes(d)}">’${String(d).slice(2)}s</button>`).join('')}</div>
       <section><h2>Categories</h2><div class="chips">
         <button class="pick" data-act="cat" data-val="" aria-pressed="${!o.cats.length}">All</button>
         ${CATEGORIES.map(([k, l]) => `<button class="pick" data-act="cat" data-val="${k}" aria-pressed="${o.cats.includes(k)}">${l}</button>`).join('')}</div></section>
@@ -313,6 +315,13 @@ function render() {
 }
 
 const actions = {
+  decade(b) { // tap one or more; From and To follow along
+    const d = Number(b.dataset.val), old = S.opts.decades ?? [];
+    const decades = (old.includes(d) ? old.filter((x) => x !== d) : [...old, d]).sort();
+    const range = decades.length ? { from: decades[0], to: Math.min(decades.at(-1) + 9, defaults.to) } : { from: defaults.from, to: defaults.to };
+    S.opts = { ...S.opts, decades, ...range };
+    render();
+  },
   cat(b) {
     const v = b.dataset.val, c = S.opts.cats;
     const cats = !v ? [] : c.includes(v) ? c.filter((x) => x !== v) : [...c, v];
@@ -372,6 +381,7 @@ $app.addEventListener('change', (e) => {
   if (!d.opt) return;
   const v = e.target.type === 'checkbox' ? e.target.checked : Number(e.target.value);
   const o = { ...S.opts, [d.opt]: v };
+  if (d.opt === 'from' || d.opt === 'to') o.decades = []; // exact years replace the decade buttons
   if (o.from > o.to) { if (d.opt === 'from') o.to = o.from; else o.from = o.to; }
   S.opts = o;
   render();

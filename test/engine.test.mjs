@@ -71,6 +71,18 @@ test('songs are spread evenly across the chosen years', () => {
     .filter((d) => d.some((yt) => by.get(yt).title === 'Now and Then')).length;
   assert.ok(late < 290, `${late} of 400`);
 });
+test('decade buttons keep to the chosen decades, evenly', () => {
+  const by = new Map(SONGS.map((s) => [s.yt, s]));
+  const o = { ...opts, from: 1960, to: 2026, decades: [1960, 1980, 2020] };
+  const tally = {};
+  for (let i = 0; i < 300; i++) {
+    const g = E.newGame(SONGS, o);
+    for (const t of g.teams) assert.ok(o.decades.includes(Math.floor(t.cards[0] / 10) * 10));
+    for (const yt of g.deck.slice(0, 20)) { const d = Math.floor(by.get(yt).year / 10) * 10; tally[d] = (tally[d] ?? 0) + 1; }
+  }
+  assert.deepEqual(Object.keys(tally), ['1960', '1980', '2020']);
+  for (const n of Object.values(tally)) assert.ok(Math.abs(n / 6000 - 1 / 3) < 0.04, String(n));
+});
 test('starting years come from the songs in play', () => {
   const opts = { names: ['A', 'B'], from: 1940, to: 2026, cats: ['queen'], target: 10 };
   const years = new Set(E.pool(SONGS, opts).map((s) => s.year));

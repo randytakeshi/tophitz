@@ -16,8 +16,11 @@ export function shuffle(list, rnd = Math.random) {
 // Not music hits, so they stay out of "All" and only play when picked.
 const EXTRAS = ['game', 'ad', 'viral'];
 
-export function pool(songs, { from, to, cats, family }) {
-  return songs.filter((s) => s.year >= from && s.year <= to && !(family && s.adult) &&
+const decadeOf = (year) => Math.floor(year / 10) * 10;
+
+// `decades` (such as [1960, 1980]) narrows the range to just those; empty means every year from-to.
+export function pool(songs, { from, to, cats, family, decades = [] }) {
+  return songs.filter((s) => s.year >= from && s.year <= to && (!decades.length || decades.includes(decadeOf(s.year))) && !(family && s.adult) &&
     (!s.cats.includes('christmas') || cats.includes('christmas')) && // only when asked for
     (cats.length ? s.cats.some((c) => cats.includes(c)) : !s.cats.every((c) => EXTRAS.includes(c))));
 }
@@ -25,11 +28,13 @@ export function pool(songs, { from, to, cats, family }) {
 // Deals songs evenly across the chosen years instead of favoring decades with more songs.
 // The range is cut into slices of about 10 years, and each gets an equal share of the deck. A slice with only
 // a few songs gets less (3% per song), or the same songs would turn up in nearly every game.
-export function spread(list, { from, to }, rnd = Math.random) {
-  const count = Math.max(1, Math.round((to - from + 1) / 10));
+export function spread(list, { from, to, decades = [] }, rnd = Math.random) {
+  const count = decades.length || Math.max(1, Math.round((to - from + 1) / 10));
   const slices = Array.from({ length: count }, () => []);
+  const sliceOf = (year) => (decades.length ? decades.indexOf(decadeOf(year))
+    : Math.min(count - 1, Math.floor(((year - from) * count) / (to - from + 1))));
   for (const s of shuffle(list, rnd)) {
-    slices[Math.min(count - 1, Math.floor(((s.year - from) * count) / (to - from + 1)))].push(s);
+    slices[sliceOf(s.year)].push(s);
   }
   const used = slices.filter((x) => x.length).sort((x, y) => x.length - y.length);
   const turn = new Map(); // when each song comes up, spaced out by its slice's share

@@ -164,7 +164,8 @@ const RULES = `<details><summary>How to play</summary><ul>
   <li>If you can't name the song, the other team can try for the chip.</li>
   <li>Spend 1 chip to skip a song, or 3 to buy a slip. Hold up to 5 chips.</li>
   <li>Your winning slip only counts if you also name the song. Both teams get the same number of turns.</li>
-  <li>A song's year is when it peaked on the US chart. For Broadway, TV and musical movies, it's the year they premiered.</li>
+  <li>A song's year is when it peaked on the US chart. For Broadway, TV and musical movies, it's the year they premiered. For Christmas songs, it's the year the recording came out.</li>
+  <li>Christmas songs only play when you pick Christmas.</li>
 </ul></details>`;
 
 const views = {

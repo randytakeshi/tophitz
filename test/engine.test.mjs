@@ -33,10 +33,14 @@ test('pool respects years and categories', () => {
 test('family friendly leaves out adult songs, and every category still works', () => {
   const fam = E.pool(SONGS, { from: 1940, to: 2026, cats: [], family: true });
   assert.ok(fam.every((s) => !s.adult) && fam.length < SONGS.length);
-  assert.ok(E.pool(SONGS, { from: 1940, to: 2026, cats: [], family: false }).length === SONGS.length);
-  for (const [k] of CATEGORIES) assert.ok(fam.filter((s) => s.cats.includes(k)).length >= 8, k);
+  assert.ok(E.pool(SONGS, { from: 1940, to: 2026, cats: [], family: false }).length === SONGS.filter((s) => !s.cats.includes('christmas')).length);
+  for (const [k] of CATEGORIES) assert.ok(E.pool(SONGS, { from: 1940, to: 2026, cats: [k], family: true }).length >= 8, k);
   const g = E.newGame(SONGS, { ...opts, family: true });
   assert.ok(g.deck.every((yt) => !SONGS.find((s) => s.yt === yt).adult));
+});
+test('Christmas songs only play when Christmas is picked', () => {
+  const has = (cats) => E.pool(SONGS, { from: 1940, to: 2026, cats }).some((s) => s.cats.includes('christmas'));
+  assert.deepEqual([has([]), has(['film']), has(['christmas'])], [false, false, true]);
 });
 test('naming earns a chip, placing earns the card, turn passes', () => {
   const { game: g } = E.score(game(), 1988, { namedBy: 0, placedBy: 0, exact: false });

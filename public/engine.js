@@ -19,9 +19,18 @@ export function pool(songs, { from, to, cats, family }) {
     (!cats.length || s.cats.some((c) => cats.includes(c))));
 }
 
+// How many years most of these songs cover, ignoring the odd early or late one.
+export function span(list) {
+  const y = list.map((s) => s.year).sort((p, q) => p - q);
+  return y.length ? y[Math.floor((y.length - 1) * 0.95)] - y[Math.floor((y.length - 1) * 0.05)] : 0;
+}
+
 export function newGame(songs, opts, rnd = Math.random) {
   const { from, to } = opts;
-  const pick = () => from + Math.floor(rnd() * (to - from + 1));
+  // Starting years come from the songs in play, so a Beatles game doesn't start a team at 2010.
+  const songYears = pool(songs, opts).map((s) => s.year);
+  const years = new Set(songYears).size > 1 ? songYears : Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  const pick = () => years[Math.floor(rnd() * years.length)];
   const a = pick();
   let b = pick();
   while (to > from && b === a) b = pick();

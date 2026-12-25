@@ -164,18 +164,18 @@ const RULES = `<details><summary>How to play</summary><ul>
   <li>If you can't name the song, the other team can try for the chip.</li>
   <li>Spend 1 chip to skip a song, or 3 to buy a slip. Hold up to 5 chips.</li>
   <li>Your winning slip only counts if you also name the song. Both teams get the same number of turns.</li>
-  <li>A song's year is when it peaked on the US chart. For Broadway, TV and musical movies, it's the year they premiered. For Christmas songs, it's the year the recording came out.</li>
+  <li>A song's year is when it peaked on the US chart. For Broadway, TV and musical movies, it's the year they premiered. For album tracks and K-Pop that missed the US chart, it's the year they came out. For Christmas songs, it's the year the recording came out.</li>
   <li>Christmas songs only play when you pick Christmas.</li>
 </ul></details>`;
 
 const views = {
   setup() {
     const o = S.opts;
-    const n = E.pool(SONGS, o).length;
+    const fits = E.pool(SONGS, o), n = fits.length;
     const years = (sel) => Array.from({ length: 87 }, (_, i) => 1940 + i).map((y) => `<option ${y === sel ? 'selected' : ''}>${y}</option>`).join('');
     const warn = n < 8 ? `Only ${n} ${n === 1 ? 'song matches' : 'songs match'}. Widen the years or add categories to play.`
       : n < o.target * 3 ? `${n} songs match. The game may run out before someone gets ${o.target} slips; if so, the most slips wins.`
-        : o.to - o.from < 19 ? `${n} songs match. With under 20 years, expect lots of ties.` : `${n} songs match.`;
+        : E.span(fits) < 19 ? `${n} songs match, mostly from a few close years, so expect lots of ties. Add another category for an easier game.` : `${n} songs match.`;
     return `<h1>topHitz</h1>
       ${/^[\d.]+$/.test(location.hostname) ? '<p class="note">Songs won\'t play at this address. Open the tophitz.local address shown on the Mac instead.</p>' : ''}
       <div class="two"><label class="field">First team<input type="text" maxlength="18" data-name="0" value="${esc(o.names[0])}"></label>

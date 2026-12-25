@@ -42,6 +42,16 @@ test('Christmas songs only play when Christmas is picked', () => {
   const has = (cats) => E.pool(SONGS, { from: 1940, to: 2026, cats }).some((s) => s.cats.includes('christmas'));
   assert.deepEqual([has([]), has(['film']), has(['christmas'])], [false, false, true]);
 });
+test('starting years come from the songs in play', () => {
+  const opts = { names: ['A', 'B'], from: 1940, to: 2026, cats: ['queen'], target: 10 };
+  const years = new Set(E.pool(SONGS, opts).map((s) => s.year));
+  for (let i = 0; i < 200; i++) {
+    const [a, b] = E.newGame(SONGS, opts).teams.map((t) => t.cards[0]);
+    assert.ok(years.size < 2 || (years.has(a) && years.has(b) && a !== b));
+  }
+  assert.ok(E.span(E.pool(SONGS, { ...opts, cats: ['beatles'] })) < 19);
+  assert.ok(E.span(E.pool(SONGS, { ...opts, cats: [] })) > 40);
+});
 test('naming earns a chip, placing earns the card, turn passes', () => {
   const { game: g } = E.score(game(), 1988, { namedBy: 0, placedBy: 0, exact: false });
   assert.equal(g.teams[0].chips, 2);

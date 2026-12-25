@@ -13,10 +13,13 @@ export function shuffle(list, rnd = Math.random) {
   return a;
 }
 
+// Not music hits, so they stay out of "All" and only play when picked.
+const EXTRAS = ['game', 'ad', 'viral'];
+
 export function pool(songs, { from, to, cats, family }) {
   return songs.filter((s) => s.year >= from && s.year <= to && !(family && s.adult) &&
     (!s.cats.includes('christmas') || cats.includes('christmas')) && // only when asked for
-    (!cats.length || s.cats.some((c) => cats.includes(c))));
+    (cats.length ? s.cats.some((c) => cats.includes(c)) : !s.cats.every((c) => EXTRAS.includes(c))));
 }
 
 // How many years most of these songs cover, ignoring the odd early or late one.

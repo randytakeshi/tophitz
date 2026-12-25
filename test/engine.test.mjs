@@ -33,7 +33,7 @@ test('pool respects years and categories', () => {
 test('family friendly leaves out adult songs, and every category still works', () => {
   const fam = E.pool(SONGS, { from: 1940, to: 2026, cats: [], family: true });
   assert.ok(fam.every((s) => !s.adult) && fam.length < SONGS.length);
-  assert.ok(E.pool(SONGS, { from: 1940, to: 2026, cats: [], family: false }).length === SONGS.filter((s) => !s.cats.includes('christmas')).length);
+  assert.ok(E.pool(SONGS, { from: 1940, to: 2026, cats: [], family: false }).length === SONGS.filter((s) => !s.cats.includes('christmas') && !s.cats.every((c) => ['game', 'ad', 'viral'].includes(c))).length);
   for (const [k] of CATEGORIES) assert.ok(E.pool(SONGS, { from: 1940, to: 2026, cats: [k], family: true }).length >= 8, k);
   const g = E.newGame(SONGS, { ...opts, family: true });
   assert.ok(g.deck.every((yt) => !SONGS.find((s) => s.yt === yt).adult));
@@ -41,6 +41,20 @@ test('family friendly leaves out adult songs, and every category still works', (
 test('Christmas songs only play when Christmas is picked', () => {
   const has = (cats) => E.pool(SONGS, { from: 1940, to: 2026, cats }).some((s) => s.cats.includes('christmas'));
   assert.deepEqual([has([]), has(['film']), has(['christmas'])], [false, false, true]);
+});
+test('games, commercials and viral videos only play when picked, and ask for one thing', () => {
+  const all = E.pool(SONGS, { from: 1940, to: 2026, cats: [] });
+  for (const [cat, what] of [['game', 'video game'], ['ad', 'brand'], ['viral', 'video']]) {
+    const own = E.pool(SONGS, { from: 1940, to: 2026, cats: [cat] }).filter((s) => s.cats[0] === cat);
+    assert.ok(own.length > 10, cat);
+    for (const s of own) {
+      assert.ok(!all.includes(s), s.title);
+      assert.deepEqual([askFor(s).only, askFor(s).what, askFor(s).answer], [true, what, s.title]);
+    }
+  }
+  const toons = all.filter((s) => s.cats.includes('cartoon'));
+  assert.ok(toons.length > 10 && toons.every((s) => s.cats.includes('tv') && askFor(s).only));
+  assert.equal(askFor(toons.find((s) => s.from === 'The Simpsons')).answer, 'The Simpsons');
 });
 test('starting years come from the songs in play', () => {
   const opts = { names: ['A', 'B'], from: 1940, to: 2026, cats: ['queen'], target: 10 };
@@ -127,8 +141,9 @@ test('whereItGoes', () => {
   assert.equal(E.whereItGoes([1980, 1985, 1990], 1985), 'between 1980 and 1990, on either side of the other 1985');
 });
 test('1,000 random games all finish', () => {
+  const some = SONGS.filter((_, i) => i % 6 === 0); // a smaller deck keeps this quick
   for (let i = 0; i < 1000; i++) {
-    let g = E.newGame(SONGS, { ...opts, surprise: true });
+    let g = E.newGame(some, { ...opts, surprise: true });
     let n = 0;
     while (g.winner === null) {
       g = E.draw(g);
@@ -143,7 +158,7 @@ test('1,000 random games all finish', () => {
 });
 
 test('TV, Broadway and movie songs ask for the show, everything else the artist', () => {
-  for (const s of SONGS) {
+  for (const s of SONGS.filter((x) => !askFor(x).only)) {
     const show = s.cats.some((c) => ['tv', 'broadway', 'movie'].includes(c));
     const film = s.cats.includes('film');
     assert.equal(Boolean(s.from), show || film, s.title);

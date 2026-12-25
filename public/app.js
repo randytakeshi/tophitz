@@ -168,15 +168,15 @@ const named = (s) => {
 const RULES = `<details><summary>How to play</summary><ul>
   <li>Each team starts with 1 chip and 1 slip of paper with a year on it.</li>
   <li>On your turn, start a song and lay the phone face down. Lift it to stop the music.</li>
-  <li>Name the song and artist to win a chip. For TV, Broadway and musical movies, name the show or movie instead of the artist. For other movie songs, either one counts. For cartoons, video games, commercials and viral videos, just name the show, game, brand or video.</li>
+  <li>Name the song and artist to win a chip. For TV, Broadway and musical movies, name the show or movie instead of the artist. For other movie songs, either one counts. For cartoons, video games, commercials, viral videos and movie lines, just name the show, game, brand, video or movie.</li>
   <li>Put a blank slip where the song's year belongs in your line. If it's right, write the year on it and keep it.</li>
   <li>The other team can spend a chip to challenge by placing it where they think the slip goes. If you're wrong and they're right, they get the slip.</li>
   <li>If you can't name the song, the other team can try for the chip.</li>
   <li>Spend 1 chip to skip a song, or 3 to buy a slip. Hold up to 5 chips.</li>
   <li>Your winning slip only counts if you also name the song. Both teams get the same number of turns.</li>
   <li>A song's year is when it peaked on the US chart. For Broadway, TV and musical movies, it's the year they premiered. For album tracks and K-Pop that missed the US chart, it's the year they came out. For Christmas songs, it's the year the recording came out.</li>
-  <li>For cartoons, the year is when the show first aired in the US. For video games, it's when the game came out. For commercials, it's when the ad first ran. For viral videos, it's when they took off.</li>
-  <li>Christmas songs, video games, commercials and viral videos only play when you pick them.</li>
+  <li>For cartoons, the year is when the show first aired in the US. For video games, it's when the game came out. For commercials, it's when the ad first ran. For viral videos, it's when they took off. For movie lines, it's when the movie opened.</li>
+  <li>Christmas songs, video games, commercials, viral videos and movie lines only play when you pick them.</li>
 </ul></details>`;
 
 const views = {

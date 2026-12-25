@@ -33,7 +33,7 @@ test('pool respects years and categories', () => {
 test('family friendly leaves out adult songs, and every category still works', () => {
   const fam = E.pool(SONGS, { from: 1940, to: 2026, cats: [], family: true });
   assert.ok(fam.every((s) => !s.adult) && fam.length < SONGS.length);
-  assert.ok(E.pool(SONGS, { from: 1940, to: 2026, cats: [], family: false }).length === SONGS.filter((s) => !s.cats.includes('christmas') && !s.cats.every((c) => ['game', 'ad', 'viral'].includes(c))).length);
+  assert.ok(E.pool(SONGS, { from: 1940, to: 2026, cats: [], family: false }).length === SONGS.filter((s) => !s.cats.includes('christmas') && !['game', 'ad', 'viral', 'quote'].includes(s.cats[0])).length);
   for (const [k] of CATEGORIES) assert.ok(E.pool(SONGS, { from: 1940, to: 2026, cats: [k], family: true }).length >= 8, k);
   const g = E.newGame(SONGS, { ...opts, family: true });
   assert.ok(g.deck.every((yt) => !SONGS.find((s) => s.yt === yt).adult));
@@ -42,9 +42,9 @@ test('Christmas songs only play when Christmas is picked', () => {
   const has = (cats) => E.pool(SONGS, { from: 1940, to: 2026, cats }).some((s) => s.cats.includes('christmas'));
   assert.deepEqual([has([]), has(['film']), has(['christmas'])], [false, false, true]);
 });
-test('games, commercials and viral videos only play when picked, and ask for one thing', () => {
+test('games, commercials, viral videos and movie lines only play when picked, and ask for one thing', () => {
   const all = E.pool(SONGS, { from: 1940, to: 2026, cats: [] });
-  for (const [cat, what] of [['game', 'video game'], ['ad', 'brand'], ['viral', 'video']]) {
+  for (const [cat, what] of [['game', 'video game'], ['ad', 'brand'], ['viral', 'video'], ['quote', 'movie']]) {
     const own = E.pool(SONGS, { from: 1940, to: 2026, cats: [cat] }).filter((s) => s.cats[0] === cat);
     assert.ok(own.length > 10, cat);
     for (const s of own) {

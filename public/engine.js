@@ -14,7 +14,7 @@ export function shuffle(list, rnd = Math.random) {
 }
 
 // Not music hits, so they stay out of "All" and only play when picked.
-const EXTRAS = ['game', 'ad', 'viral'];
+const EXTRAS = ['game', 'ad', 'viral', 'quote'];
 
 const decadeOf = (year) => Math.floor(year / 10) * 10;
 
@@ -22,7 +22,7 @@ const decadeOf = (year) => Math.floor(year / 10) * 10;
 export function pool(songs, { from, to, cats, family, decades = [] }) {
   return songs.filter((s) => s.year >= from && s.year <= to && (!decades.length || decades.includes(decadeOf(s.year))) && !(family && s.adult) &&
     (!s.cats.includes('christmas') || cats.includes('christmas')) && // only when asked for
-    (cats.length ? s.cats.some((c) => cats.includes(c)) : !s.cats.every((c) => EXTRAS.includes(c))));
+    (cats.length ? s.cats.some((c) => cats.includes(c)) : !EXTRAS.includes(s.cats[0])));
 }
 
 // Deals songs evenly across the chosen years instead of favoring decades with more songs.

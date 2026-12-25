@@ -47,13 +47,24 @@ export function spread(list, { from, to, decades = [] }, rnd = Math.random) {
   return [...turn.keys()].sort((x, y) => turn.get(x) - turn.get(y));
 }
 
+// New songs come first, then the ones heard longest ago. `heard` maps a song to when its game began.
+export function freshFirst(list, opts, heard = {}, rnd = Math.random) {
+  const groups = new Map();
+  for (const s of list) {
+    const at = heard[s.yt] ?? 0;
+    if (!groups.has(at)) groups.set(at, []);
+    groups.get(at).push(s);
+  }
+  return [...groups.keys()].sort((x, y) => x - y).flatMap((at) => spread(groups.get(at), opts, rnd));
+}
+
 // How many years most of these songs cover, ignoring the odd early or late one.
 export function span(list) {
   const y = list.map((s) => s.year).sort((p, q) => p - q);
   return y.length ? y[Math.floor((y.length - 1) * 0.95)] - y[Math.floor((y.length - 1) * 0.05)] : 0;
 }
 
-export function newGame(songs, opts, rnd = Math.random) {
+export function newGame(songs, opts, rnd = Math.random, heard = {}) {
   const { from, to } = opts;
   // Starting years come from the songs in play, so a Beatles game doesn't start a team at 2010.
   const fits = pool(songs, opts);
@@ -67,7 +78,8 @@ export function newGame(songs, opts, rnd = Math.random) {
       { name: opts.names[1], chips: 1, cards: [b] },
     ],
     turn: 0, round: 1,
-    deck: spread(fits, opts, rnd).map((s) => s.yt),
+    deck: freshFirst(fits, opts, heard, rnd).map((s) => s.yt),
+    log: [], // every song played, for the recap
     current: null, surprise: null, challenged: false, winner: null, endReason: null,
   };
 }
@@ -89,6 +101,7 @@ export function skip(g0, rnd) {
   if (!canSkip(g0)) return g0;
   const g = clone(g0);
   g.teams[g.turn].chips--;
+  note(g, { skipped: true });
   return draw(g, rnd, true);
 }
 
@@ -112,8 +125,12 @@ export function buy(g0, songs) {
   const t = g.teams[g.turn];
   t.chips -= BUY_COST;
   addCard(t, song.year);
+  note(g, { yt: next, bought: true });
   return { game: g, song };
 }
+
+// Games saved before the recap existed have no log yet.
+function note(g, entry) { (g.log ??= []).push({ yt: g.current, team: g.turn, ...entry }); }
 
 function addCard(team, year) {
   team.cards.push(year);
@@ -135,6 +152,7 @@ export function score(g0, year, { namedBy, placedBy, exact }) {
   if (exact && g.opts.exact) earn(g.turn, 1);
 
   if (placedBy === other(g.turn) && !g.challenged) placedBy = null;
+  note(g, { named: namedBy, placed: placedBy });
   if (placedBy !== null) {
     const t = g.teams[placedBy];
     if (t.cards.length >= g.opts.target - 1 && namedBy !== placedBy) {
@@ -166,6 +184,27 @@ function finish(g, reason) {
   g.endReason = reason;
   const d = a.cards.length - b.cards.length || a.chips - b.chips;
   g.winner = d > 0 ? 0 : d < 0 ? 1 : 'tie';
+}
+
+// End-of-game stats. A streak counts a team's own turns in a row with the slip in the right spot.
+export function recap(g) {
+  const log = g.log ?? [];
+  const played = log.filter((e) => !e.skipped && !e.bought);
+  return {
+    log,
+    stumped: played.filter((e) => e.named === null && e.placed === null),
+    teams: g.teams.map((_, t) => {
+      let run = 0, streak = 0;
+      for (const e of played.filter((x) => x.team === t)) { run = e.placed === t ? run + 1 : 0; streak = Math.max(streak, run); }
+      return {
+        named: played.filter((e) => e.named === t).length,
+        placed: played.filter((e) => e.team === t && e.placed === t).length,
+        turns: played.filter((e) => e.team === t).length,
+        stolen: played.filter((e) => e.team !== t && e.placed === t).length,
+        streak,
+      };
+    }),
+  };
 }
 
 // "between 1985 and 1992", so the table can check a placement at a glance.

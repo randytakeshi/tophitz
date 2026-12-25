@@ -60,3 +60,13 @@ input[type=text], select { width: 100%; min-height: 48px; border-radius: 10px; b
 .big { font-size: 96px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; color: var(--team); }
 ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 details summary { min-height: 44px; display: flex; align-items: center; color: var(--muted); text-decoration: underline; cursor: pointer; }
+.btn.wide { width: 100%; margin-top: 10px; }
+.played, .reports { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 0; }
+.played a { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; min-height: 44px; padding: 10px 0; color: inherit; text-decoration: none; border-top: 1px solid var(--line); }
+.played .slip { rotate: none; }
+.played a > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.played small, .reports small { display: block; color: var(--muted); font-size: 15px; }
+.reports li { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid var(--line); padding: 6px 0; }
+.reports li > span { min-width: 0; overflow-wrap: anywhere; }
+.reports .link { flex: none; }
+section > .link { padding: 0; }

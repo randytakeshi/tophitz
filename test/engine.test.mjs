@@ -6,6 +6,7 @@ import { SONGS, CATEGORIES, askFor } from '../public/songs.js';
 const opts = { names: ['A', 'B'], from: 1960, to: 2025, cats: [], target: 10, exact: true, surprise: false };
 const game = (o = {}) => E.draw(E.newGame(SONGS, { ...opts, ...o }));
 const cards = (g, t, n) => { g.teams[t].cards = Array.from({ length: n }, (_, i) => 1970 + i); return g; };
+const decade = (y) => Math.floor(y / 10) * 10;
 const none = { namedBy: null, placedBy: null, exact: false };
 
 test('song list: unique, valid entries, enough in every category', () => {
@@ -154,6 +155,39 @@ test('skip costs 1, buy costs 3 and never gives the winning card', () => {
     assert.deepEqual(r.game.deck, h.deck.slice(1));
   }
   assert.equal(E.canBuy(cards(g, 0, 9)), false);
+});
+test('songs heard before come last, longest ago first, and still spread across the years', () => {
+  const o = { ...opts, cats: ['beatles'], from: 1960, to: 2026 };
+  const all = E.pool(SONGS, o).map((s) => s.yt);
+  const heard = Object.fromEntries([...all.slice(0, 10).map((y) => [y, 200]), ...all.slice(10, 20).map((y) => [y, 100])]);
+  const { deck } = E.newGame(SONGS, o, Math.random, heard);
+  assert.deepEqual([...deck].sort(), [...all].sort()); // nothing lost
+  assert.deepEqual(deck.map((y) => heard[y] ?? 0), [...Array(all.length - 20).fill(0), ...Array(10).fill(100), ...Array(10).fill(200)]);
+  // Game after game with everything selected: no repeats, and each decade still gets its share.
+  const wide = { ...opts, from: 1960, to: 2019 }, by = new Map(SONGS.map((s) => [s.yt, s])), mem = {}, tally = {};
+  for (let i = 1; i <= 20; i++) for (const y of E.newGame(SONGS, wide, Math.random, mem).deck.slice(0, 20)) {
+    assert.ok(!mem[y]); mem[y] = i;
+    const d = decade(by.get(y).year); tally[d] = (tally[d] ?? 0) + 1;
+  }
+  for (const n of Object.values(tally)) assert.ok(Math.abs(n / 400 - 1 / 6) < 0.09, JSON.stringify(tally));
+});
+test('recap: counts, streaks, steals, skips, buys and songs that stumped everyone', () => {
+  let g = game();
+  const play = (r) => { g = E.score(g.current ? g : E.draw(g), 1988, { ...none, ...r }).game; };
+  play({ namedBy: 0, placedBy: 0 }); play({}); // A right, B stumped
+  play({ placedBy: 0 });
+  g = E.draw(g); g = E.challenge(g); play({ namedBy: 1, placedBy: 0 }); // A steals on B's turn
+  play({}); play({ placedBy: 1 });
+  g = E.draw(g); g.teams[0].chips = 5; const before = g.current; g = E.skip(g); play({ placedBy: 0 });
+  g.teams[1].chips = 3; g = E.buy(g, SONGS).game;
+  const r = E.recap(g);
+  assert.deepEqual(r.teams, [{ named: 1, placed: 3, turns: 4, stolen: 1, streak: 2 }, { named: 1, placed: 1, turns: 3, stolen: 0, streak: 1 }]);
+  assert.deepEqual([r.log.length, r.stumped.length], [9, 2]);
+  assert.deepEqual(r.log[6], { yt: before, team: 0, skipped: true });
+  assert.equal(r.log[8].bought, true);
+  assert.equal(new Set(r.log.map((e) => e.yt)).size, 9);
+  const old = game(); delete old.log; // a game saved before the update
+  assert.equal(E.recap(E.score(old, 1988, none).game).log.length, 1);
 });
 test('running out of songs ends the game: most cards, then chips', () => {
   const g = cards(game(), 1, 4); g.deck = [];

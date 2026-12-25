@@ -13,6 +13,19 @@ const defaults = { names: ['Team A', 'Team B'], from: 1960, to: 2026, decades: [
 let S = { view: 'setup', game: null, opts: defaults };
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY)) }; } catch {}
 
+// What this phone remembers between games: songs heard (and when that game began), and clips reported as bad.
+const MEMORY = 'tophitz-memory';
+let memory = { heard: {}, bad: {} };
+try { memory = { ...memory, ...JSON.parse(localStorage.getItem(MEMORY)) }; } catch {}
+const remember = () => { try { localStorage.setItem(MEMORY, JSON.stringify(memory)); } catch {} };
+const heardIt = (yt) => { memory.heard[yt] = S.game.at ?? Date.now(); remember(); };
+const goodSongs = () => SONGS.filter((s) => !memory.bad[s.yt]);
+const reported = () => SONGS.filter((s) => memory.bad[s.yt]); // a clip that has been replaced drops off by itself
+const reportText = () => ['topHitz clips to fix:', ...reported().map((s) => `${s.yt} | ${s.year} | ${s.title} | ${s.artist} | ${memory.bad[s.yt]}`)].join('\n');
+navigator.storage?.persist?.().catch(() => {}); // ask the browser to keep it
+
+let forgetting = false; // "Forget them" needs a second tap
+let sent = '';          // what happened to the list of reported clips
 let unlocked = false;   // has the player made sound since this page loaded?
 let sensor = false;     // are tilt readings arriving?
 let faceDown = false;
@@ -65,6 +78,7 @@ function onStateChange({ data }) {
     if (S.view === 'listen' && !started) {
       started = true;
       failures = 0;
+      heardIt(S.game.current);
       const t = document.getElementById('listen-title');
       if (t) t.textContent = 'Listening…';
       if (S.game.surprise === 'short') {
@@ -123,6 +137,7 @@ function stopListening() {
     message = "The song hadn't started yet. Try again.";
     return go('flip');
   }
+  form = {};
   go('answer');
 }
 
@@ -165,6 +180,32 @@ const named = (s) => {
   if (a.only) return `<span class="song">${esc(a.answer)}</span>${a.detail ? `<small>${esc(a.detail)}</small>` : ''}`;
   return `<span class="song">${esc(s.title)}</span><span>${esc(a.answer)}</span>${s.from && a.answer === s.from ? `<small>Performed by ${esc(s.artist)}</small>` : ''}`;
 };
+// Reporting a clip. Before the answer it swaps the song; after it, the turn carries on.
+const BEFORE = ['Slow start', 'Gives away the answer', 'Bad sound'];
+const AFTER = ['Wrong song or scene', 'Wrong year', ...BEFORE];
+const badClip = (reasons, closed, open) => (!form.bad ? `<button class="link" data-act="bad">${closed}</button>`
+  : `<section><h2>What's wrong with it?</h2><p class="muted">${open}</p><div class="chips" style="margin-top:8px">${reasons.map((r) => `<button class="pick" data-act="bad-why" data-val="${r}" aria-pressed="${memory.bad[S.game.current] === r}">${r}</button>`).join('')}</div></section>`);
+
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const list = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+const recap = (g) => {
+  const r = E.recap(g), name = (t) => esc(g.teams[t].name);
+  if (!r.log.length) return '';
+  const what = (e) => {
+    if (e.skipped) return `${name(e.team)} skipped it`;
+    if (e.bought) return `${name(e.team)} bought it`;
+    if (e.named === null && e.placed === null) return 'Nobody got it';
+    if (e.named === e.placed) return `${name(e.named)} named it and placed it`;
+    return [e.named !== null && `${name(e.named)} named it`, e.placed !== null && `${name(e.placed)} placed it`].filter(Boolean).join(', ');
+  };
+  const title = (e) => { const s = songBy(e.yt); return s ? esc(askFor(s).only ? askFor(s).answer : s.title) : ''; };
+  const stumped = r.stumped.map(title).filter(Boolean);
+  return `<section><h2>How it went</h2><ul>
+      ${r.teams.map((t, i) => `<li>${name(i)}: named ${t.named}, placed ${t.placed} of ${t.turns}${t.streak > 1 ? `, best streak ${t.streak} in a row` : ''}${t.stolen ? `, ${plural(t.stolen, 'challenge')} won` : ''}</li>`).join('')}
+      ${stumped.length ? `<li>Stumped everyone: ${list(stumped.length > 4 ? [...stumped.slice(0, 3), `${stumped.length - 3} more`] : stumped)}</li>` : ''}</ul></section>
+    <section><h2>Songs you played</h2><p class="muted">Tap one to watch it on YouTube.</p><ol class="played">
+      ${r.log.map((e) => { const s = songBy(e.yt); if (!s) return ''; const a = askFor(s); return `<li><a href="https://www.youtube.com/watch?v=${s.yt}" target="_blank" rel="noopener"><span class="slip">${s.year}</span><span><b>${title(e)}</b>${a.only ? '' : ` <span>${esc(a.answer)}</span>`}<small>${what(e)}</small></span></a></li>`; }).join('')}</ol></section>`;
+};
 const RULES = `<details><summary>How to play</summary><ul>
   <li>Each team starts with 1 chip and 1 slip of paper with a year on it.</li>
   <li>On your turn, start a song and lay the phone face down. Lift it to stop the music.</li>
@@ -173,6 +214,8 @@ const RULES = `<details><summary>How to play</summary><ul>
   <li>The other team can spend a chip to challenge by placing it where they think the slip goes. If you're wrong and they're right, they get the slip.</li>
   <li>If you can't name the song, the other team can try for the chip.</li>
   <li>Spend 1 chip to skip a song, or 3 to buy a slip. Hold up to 5 chips.</li>
+  <li>If a clip is a dud and both teams agree, tap Bad clip to swap it for free. It won't come up again.</li>
+  <li>This phone remembers the songs you've heard and saves them for last.</li>
   <li>Your winning slip only counts if you also name the song. Both teams get the same number of turns.</li>
   <li>A song's year is when it peaked on the US chart. For Broadway, TV and musical movies, it's the year they premiered. For album tracks and K-Pop that missed the US chart, it's the year they came out. For Christmas songs, it's the year the recording came out.</li>
   <li>For cartoons, the year is when the show first aired in the US. For video games, it's when the game came out. For commercials, it's when the ad first ran. For viral videos, it's when they took off. For movie lines, it's when the movie opened.</li>
@@ -182,7 +225,9 @@ const RULES = `<details><summary>How to play</summary><ul>
 const views = {
   setup() {
     const o = S.opts;
-    const fits = E.pool(SONGS, o), n = fits.length;
+    const fits = E.pool(goodSongs(), o), n = fits.length;
+    const old = fits.filter((s) => memory.heard[s.yt]).length, total = SONGS.filter((s) => memory.heard[s.yt]).length, bad = reported();
+    const seen = n < 8 || !old ? '' : old === n ? " You've heard them all, so the ones from longest ago come first." : ` You've heard ${old} of them, so the other ${n - old} come first.`;
     const years = (sel) => Array.from({ length: 87 }, (_, i) => 1940 + i).map((y) => `<option ${y === sel ? 'selected' : ''}>${y}</option>`).join('');
     const warn = n < 8 ? `Only ${n} ${n === 1 ? 'song matches' : 'songs match'}. Widen the years or add categories to play.`
       : n < o.target * 3 ? `${n} songs match. The game may run out before someone gets ${o.target} slips; if so, the most slips wins.`
@@ -203,7 +248,12 @@ const views = {
         <label class="row"><span>Bonus chip for calling the exact year</span><input type="checkbox" data-opt="exact" ${o.exact ? 'checked' : ''}></label>
         <label class="row"><span>Surprise rounds</span><input type="checkbox" data-opt="surprise" ${o.surprise ? 'checked' : ''}></label></section>
       ${RULES}
-      <div class="push"><p class="note" role="status">${warn}</p>${btn('new', 'Set up the table', '', n < 8)}</div>`;
+      ${total ? `<section><h2>Songs you've heard</h2><p class="muted">This phone remembers ${plural(total, 'song')} and saves ${total === 1 ? 'it' : 'them'} for last.</p>
+        <button class="link" data-act="forget">${forgetting ? 'Tap again to forget them' : 'Forget them'}</button></section>` : ''}
+      ${bad.length ? `<section><h2>Clips you reported</h2><p class="muted">These won't come up again. Send the list to whoever looks after the songs.</p>
+        <ul class="reports">${bad.map((s) => `<li><span>${esc(s.title)} <small>${esc(memory.bad[s.yt])}</small></span><button class="link" data-act="restore" data-val="${s.yt}" aria-label="Put back ${esc(s.title)}">Put back</button></li>`).join('')}</ul>
+        ${sent ? `<p class="note" role="status">${esc(sent)}</p>` : ''}${btn('send', 'Send the list', 'alt wide')}</section>` : ''}
+      <div class="push"><p class="note" role="status">${warn}${seen}</p>${btn('new', 'Set up the table', '', n < 8)}</div>`;
   },
   sound() {
     return `<h1>Sound check</h1>
@@ -256,7 +306,8 @@ const views = {
       ${g.opts.exact ? '<li>Want a bonus chip? Call the exact year now.</li>' : ''}</ul>
       ${g.teams[g.turn].cards.length >= g.opts.target - 1 ? `<p class="note">This could be the winning slip. You have to name the ${a.only ? a.what : 'song'} too.</p>` : ''}
       <div class="push">${btn('placed', 'Slip is down')}${btn('replay', 'Hear it again', 'alt')}
-      ${E.canSkip(g) ? btn('skip', 'Skip this song for 1 chip', 'alt') : ''}</div>`;
+      ${E.canSkip(g) ? btn('skip', 'Skip this song for 1 chip', 'alt') : ''}
+      ${g.deck.length ? badClip(BEFORE, 'Bad clip? Swap it', 'If both teams agree, pick a reason and you\'ll get a new song for free.') : ''}</div>`;
   },
   challenge() {
     const g = S.game;
@@ -279,7 +330,8 @@ const views = {
       <section><h2>Who named the ${a.only ? '' : 'song and '}${a.what}?</h2><div class="chips">${pick('named', String(g.turn), esc(me.name))}${pick('named', String(r), esc(rival.name))}${pick('named', 'none', 'Nobody')}</div></section>
       <section><h2>Who had the right spot?</h2><div class="chips">${pick('placed', String(g.turn), esc(me.name))}${g.challenged ? pick('placed', String(r), `${esc(rival.name)} (challenge)`) : ''}${pick('placed', 'none', 'Nobody')}</div></section>
       ${g.opts.exact ? `<label class="row"><span>${esc(me.name)} called the exact year</span><input type="checkbox" data-exact ${form.exact ? 'checked' : ''}></label>` : ''}
-      <div class="push">${btn('score', 'Score it', '', !both)}${btn('encore', 'Watch the video', 'alt')}</div>`;
+      <div class="push">${btn('score', 'Score it', '', !both)}${btn('encore', 'Watch the video', 'alt')}
+      ${badClip(AFTER, memory.bad[s.yt] ? 'Clip reported. Change it?' : 'Report a bad clip', memory.bad[s.yt] ? 'Reported. It won\'t come up again. Tap the reason again to undo.' : 'Pick a reason and it won\'t come up again.')}</div>`;
   },
   result() {
     const g = S.game;
@@ -288,9 +340,10 @@ const views = {
   },
   over() {
     const g = S.game;
-    return `<h1>${g.winner === 'tie' ? "It's a tie!" : `<span class="team-${g.winner}"><span class="team">${esc(g.teams[g.winner].name)}</span></span> wins!`}</h1>
+    return `<h1>${g.winner === null ? 'Good game!' : g.winner === 'tie' ? "It's a tie!" : `<span class="team-${g.winner}"><span class="team">${esc(g.teams[g.winner].name)}</span></span> wins!`}</h1>
       ${g.endReason === 'songs' ? '<p>You played every song that matched. Most slips wins, then most chips.</p>' : ''}
-      ${board(g)}<div class="push">${btn('again', 'New game')}</div>`;
+      ${g.winner === null ? '<p>You stopped early, so there\'s no winner this time.</p>' : ''}
+      ${board(g)}${recap(g)}<div class="push">${btn('again', 'New game')}</div>`;
   },
 };
 
@@ -331,9 +384,10 @@ const actions = {
   new() {
     const names = S.opts.names.map((n, i) => n.trim() || defaults.names[i]);
     const opts = { ...S.opts, names };
-    message = '';
+    message = sent = '';
+    forgetting = false;
     keepAwake();
-    go(unlocked ? 'deal' : 'sound', { opts, game: E.newGame(SONGS, opts), resume: 'deal', bought: null, quitting: false });
+    go(unlocked ? 'deal' : 'sound', { opts, game: { ...E.newGame(goodSongs(), opts, Math.random, memory.heard), at: Date.now() }, resume: 'deal', bought: null, quitting: false });
   },
   async 'sound-ok'() {
     const ask = askForSensor(); // must start inside the tap
@@ -348,8 +402,38 @@ const actions = {
     const game = E.draw(S.game);
     go(game.winner !== null ? 'over' : 'flip', { game, bought: null, quitting: false });
   },
-  buy() { const { game, song } = E.buy(S.game, SONGS); go('ready', { game, bought: song }); },
-  quit() { S.quitting ? go('setup', { game: null, quitting: false }) : go('ready', { quitting: true }); },
+  buy() { const { game, song } = E.buy(S.game, SONGS); if (song) heardIt(song.yt); go('ready', { game, bought: song }); },
+  quit() {
+    if (!S.quitting) return go('ready', { quitting: true });
+    S.game.log?.length ? go('over', { quitting: false }) : go('setup', { game: null, quitting: false });
+  },
+  bad() { form.bad = true; render(); },
+  'bad-why'(b) {
+    const yt = S.game.current, why = b.dataset.val;
+    if (S.view === 'reveal' && memory.bad[yt] === why) delete memory.bad[yt]; else memory.bad[yt] = why;
+    remember();
+    if (S.view !== 'answer') return render();
+    message = "Thanks. That clip won't come up again. Here's a new song.";
+    go('flip', { game: E.draw(S.game, Math.random, true) });
+  },
+  restore(b) { delete memory.bad[b.dataset.val]; remember(); render(); },
+  forget() {
+    if (forgetting) { memory.heard = {}; remember(); }
+    forgetting = !forgetting;
+    render();
+  },
+  async send() {
+    const text = reportText();
+    try {
+      if (navigator.share) { await navigator.share({ text }); return; }
+      await navigator.clipboard.writeText(text);
+      sent = 'Copied. Paste it into a message.';
+    } catch (e) {
+      if (e.name === 'AbortError') return; // closed the share sheet
+      sent = "Couldn't share the list from this browser.";
+    }
+    render();
+  },
   manual() { listen(true); },
   stop() { stopListening(); },
   retry() { $wrap.hidden = true; player.pauseVideo(); loaded = null; message = ''; go('flip'); },
